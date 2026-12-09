@@ -1,20 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { services } from '../../lib/service';
 import FirstAppealModal from '../rti/FirstAppealModal';
+import DraftPreviewModal from '../rti/DraftPreviewModal';
+import { downloadDraftDocx } from '../../lib/docxDraft';
 import { getCitizenStatus, LANGUAGES } from '../../lib/constants';
 import { languageLabel } from '../../lib/logic';
-
-const downloadText = (filename, text) => {
-  const blob = new Blob([text || ''], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-};
 
 const CaseDetail = ({ caseId, setActiveTab }) => {
   const [caseData, setCaseData] = useState(null);
@@ -24,6 +14,7 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [fileToUpload, setFileToUpload] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
   const [draftLanguage, setDraftLanguage] = useState(
     () => localStorage.getItem(`rtiDraftLang:${caseId}`) || 'english',
   );
@@ -102,7 +93,8 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
     setIsGenerating(true);
     try {
       localStorage.setItem(`rtiDraftLang:${caseId}`, draftLanguage);
-      await services.cases.generateDocument(caseId, draftLanguage);
+      const doc = await services.cases.generateDocument(caseId, draftLanguage);
+      setPreviewDoc(doc);
       fetchCase();
     } catch (err) {
       alert(err.message || 'Error generating document');
@@ -372,17 +364,25 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
               </div>
               <div className="flex gap-2">
                 {doc.content ? (
-                  <button
-                    onClick={() =>
-                      downloadText(
-                        `${doc.document_type || 'document'}-${doc.language || 'english'}-${caseId.slice(0, 8)}.txt`,
-                        doc.content,
-                      )
-                    }
-                    className="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200"
-                  >
-                    📄 Download
-                  </button>
+                  <>
+                    <button
+                      onClick={() => setPreviewDoc(doc)}
+                      className="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200"
+                    >
+                      📄 Open
+                    </button>
+                    <button
+                      onClick={() =>
+                        downloadDraftDocx(
+                          `${doc.document_type || 'RTI'}-${doc.language || 'english'}-${caseId.slice(0, 8)}.docx`,
+                          doc.content,
+                        )
+                      }
+                      className="px-3 py-1 bg-rti-blue text-white rounded-lg text-sm font-bold hover:bg-blue-700"
+                    >
+                      ⬇ Word
+                    </button>
+                  </>
                 ) : (
                   <span className="text-xs text-gray-400">No preview</span>
                 )}
@@ -541,6 +541,12 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
         isOpen={isAppealModalOpen}
         onClose={() => setIsAppealModalOpen(false)}
         onConfirm={handleConfirmAppeal}
+      />
+
+      <DraftPreviewModal
+        doc={previewDoc}
+        caseId={caseId}
+        onClose={() => setPreviewDoc(null)}
       />
     </div>
   );
