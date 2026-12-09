@@ -253,12 +253,33 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
         </div>
       )}
 
-      {/* VERIFIED AUTHORITY */}
-      {caseData.authority_id && (
+      {/* RECEIVING AUTHORITY */}
+      {(caseData.authority_id ||
+        [
+          'AUTHORITY_RESOLVED',
+          'READY_TO_FILE',
+          'FILED',
+          'AWAITING_RESPONSE',
+          'RESPONSE_RECEIVED',
+          'ANALYSIS_READY',
+          'APPEAL_RECOMMENDED',
+          'APPEAL_CONFIRMED',
+          'APPEAL_FILED',
+          'CLOSED',
+        ].includes(caseData.status)) && (
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
           <h3 className="text-lg font-bold text-gray-900 mb-4">Where your request should go</h3>
-          <div className="text-sm font-bold text-green-600 mb-2">✓ Verified Authority</div>
-          <div className="text-sm text-gray-600">{caseData.department}</div>
+          {caseData.authority_id ? (
+            <div className="text-sm font-bold text-green-600 mb-2">✓ Verified Authority</div>
+          ) : (
+            <div className="text-sm font-bold text-rti-blue mb-2">✓ Department matched</div>
+          )}
+          <div className="text-sm text-gray-600">
+            {caseData.department || 'Public Information Officer (Concerned Department)'}
+          </div>
+          {caseData.ministry && (
+            <div className="text-xs text-gray-500 mt-1">{caseData.ministry}</div>
+          )}
 
           {caseData.status === 'AUTHORITY_RESOLVED' && (
             <button
