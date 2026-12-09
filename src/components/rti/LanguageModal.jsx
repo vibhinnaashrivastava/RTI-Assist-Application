@@ -1,23 +1,12 @@
 import React, { useState } from 'react';
+import { LANGUAGES } from '../../lib/constants';
 
 const LanguageModal = ({ isOpen, onClose, onConfirm }) => {
   const [selectedLang, setSelectedLang] = useState('english');
 
   if (!isOpen) return null;
 
-  const languages = [
-    { code: 'english', label: '🇬🇧 English' },
-    { code: 'hindi', label: '🇮🇳 हिंदी' },
-    { code: 'marathi', label: 'मराठी' },
-    { code: 'tamil', label: 'தமிழ்' },
-    { code: 'telugu', label: 'తెలుగు' },
-    { code: 'kannada', label: 'ಕನ್ನಡ' },
-    { code: 'bengali', label: 'বাংলা' },
-    { code: 'gujarati', label: 'ગુજરાતી' },
-    { code: 'punjabi', label: 'ਪੰਜਾਬੀ' },
-    { code: 'malayalam', label: 'മലയാളം' },
-    { code: 'odia', label: 'ଓଡ଼ିଆ' }
-  ];
+  const languages = LANGUAGES;
 
   const handleConfirm = () => {
     onConfirm(selectedLang);

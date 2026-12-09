@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { services } from '../../lib/service';
 import FirstAppealModal from '../rti/FirstAppealModal';
-import { getCitizenStatus } from '../../lib/constants';
+import { getCitizenStatus, LANGUAGES } from '../../lib/constants';
+import { languageLabel } from '../../lib/logic';
 
 const downloadText = (filename, text) => {
   const blob = new Blob([text || ''], { type: 'text/plain;charset=utf-8' });
@@ -23,6 +24,9 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [fileToUpload, setFileToUpload] = useState(null);
+  const [draftLanguage, setDraftLanguage] = useState(
+    () => localStorage.getItem(`rtiDraftLang:${caseId}`) || 'english',
+  );
 
   const fetchCase = async () => {
     setLoading(true);
@@ -30,6 +34,20 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
     try {
       const data = await services.cases.get(caseId);
       setCaseData(data);
+      // Restore the draft language chosen at creation time (kept in
+      // extracted_facts so it follows the case across devices).
+      try {
+        const saved = localStorage.getItem(`rtiDraftLang:${caseId}`);
+        if (!saved) {
+          const facts =
+            typeof data.extracted_facts === 'string'
+              ? JSON.parse(data.extracted_facts || '{}')
+              : data.extracted_facts || {};
+          if (facts.language) setDraftLanguage(facts.language);
+        }
+      } catch {
+        /* keep the current selection */
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -40,6 +58,13 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
   useEffect(() => {
     if (caseId) fetchCase();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseId]);
+
+  // Keep the language picker in sync when the citizen switches cases.
+  useEffect(() => {
+    if (!caseId) return;
+    const saved = localStorage.getItem(`rtiDraftLang:${caseId}`);
+    setDraftLanguage(saved || 'english');
   }, [caseId]);
 
   if (loading) return <div className="p-8 text-center text-gray-500">Loading Case...</div>;
@@ -76,7 +101,8 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
   const handleGenerateDocument = async () => {
     setIsGenerating(true);
     try {
-      await services.cases.generateDocument(caseId, 'english');
+      localStorage.setItem(`rtiDraftLang:${caseId}`, draftLanguage);
+      await services.cases.generateDocument(caseId, draftLanguage);
       fetchCase();
     } catch (err) {
       alert(err.message || 'Error generating document');
@@ -282,13 +308,36 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
           )}
 
           {caseData.status === 'AUTHORITY_RESOLVED' && (
-            <button
-              onClick={handleGenerateDocument}
-              disabled={isGenerating}
-              className="mt-4 px-4 py-2 bg-rti-blue text-white font-bold rounded-lg hover:bg-blue-700 transition"
-            >
-              {isGenerating ? 'Preparing...' : 'Prepare Document'}
-            </button>
+            <div className="mt-4 border-t border-gray-100 pt-4">
+              <label
+                htmlFor="draftLanguage"
+                className="block text-xs font-bold text-gray-500 mb-1"
+              >
+                Draft language / ड्राफ्ट की भाषा
+              </label>
+              <select
+                id="draftLanguage"
+                value={draftLanguage}
+                onChange={(e) => {
+                  setDraftLanguage(e.target.value);
+                  localStorage.setItem(`rtiDraftLang:${caseId}`, e.target.value);
+                }}
+                className="w-full px-3 py-2 mb-3 border border-gray-200 rounded-lg text-sm bg-white font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-rti-blue"
+              >
+                {LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={handleGenerateDocument}
+                disabled={isGenerating}
+                className="px-4 py-2 bg-rti-blue text-white font-bold rounded-lg hover:bg-blue-700 transition disabled:opacity-60"
+              >
+                {isGenerating ? 'Preparing...' : 'Prepare Document'}
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -318,6 +367,7 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
                 </div>
                 <div className="text-xs text-gray-500">
                   Created: {doc.created_at ? new Date(doc.created_at).toLocaleString() : '—'}
+                  {doc.language ? ` • ${languageLabel(doc.language)}` : ''}
                 </div>
               </div>
               <div className="flex gap-2">
@@ -325,7 +375,7 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
                   <button
                     onClick={() =>
                       downloadText(
-                        `${doc.document_type || 'document'}-${caseId.slice(0, 8)}.txt`,
+                        `${doc.document_type || 'document'}-${doc.language || 'english'}-${caseId.slice(0, 8)}.txt`,
                         doc.content,
                       )
                     }

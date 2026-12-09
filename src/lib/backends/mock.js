@@ -168,7 +168,7 @@ const auth = {
 // Cases
 // --------------------------------------------------------------------------
 const cases = {
-  async create({ problem_description = '', title, state } = {}) {
+  async create({ problem_description = '', title, state, language = 'english' } = {}) {
     await delay();
     const user = await auth.getCurrentUser();
     if (!user) throw new Error('Please log in first');
@@ -189,7 +189,7 @@ const cases = {
       priority: null,
       recommended_action: null,
       case_objective: null,
-      extracted_facts: null,
+      extracted_facts: JSON.stringify({ language: language || 'english' }),
       facts_confirmed: 'false',
       authority_id: null,
       authority_resolution_status: null,
@@ -246,11 +246,20 @@ const cases = {
     );
 
     const updated = mutateCase(id, (prev) => {
+      let prevFacts = {};
+      try {
+        prevFacts = prev.extracted_facts ? JSON.parse(prev.extracted_facts) : {};
+      } catch {
+        prevFacts = {};
+      }
       const next = {
         ...prev,
         recommended_action: rec.recommended_action,
         case_objective: rec.objective,
-        extracted_facts: JSON.stringify(rec.extracted_facts),
+        extracted_facts: JSON.stringify({
+          ...rec.extracted_facts,
+          language: prevFacts.language || 'english',
+        }),
         department: department || prev.department,
         ministry: ministry || prev.ministry,
         status: 'ACTION_RECOMMENDED',

@@ -166,7 +166,7 @@ const auth = {
 
 // --------------------------------------------------------------------------
 const cases = {
-  async create({ problem_description = '', title, state } = {}) {
+  async create({ problem_description = '', title, state, language = 'english' } = {}) {
     const user = await requireUser();
     if (!problem_description.trim()) throw new Error('Problem description is required');
     const { db, fsMod } = await fb();
@@ -185,7 +185,7 @@ const cases = {
       ministry,
       recommended_action: null,
       case_objective: null,
-      extracted_facts: null,
+      extracted_facts: { language: language || 'english' },
       facts_confirmed: false,
       authority_id: null,
       authority_resolution_status: null,
@@ -242,10 +242,19 @@ const cases = {
     const c = await cases.get(id);
     const rec = recommend(c.problem_description);
     const { department, ministry } = classifyDepartment(c.problem_description, c.state);
+    let prevFacts = {};
+    try {
+      prevFacts = c.extracted_facts ? JSON.parse(c.extracted_facts) : {};
+    } catch {
+      prevFacts = {};
+    }
     await cases.update(id, {
       recommended_action: rec.recommended_action,
       case_objective: rec.objective,
-      extracted_facts: rec.extracted_facts,
+      extracted_facts: {
+        ...rec.extracted_facts,
+        language: prevFacts.language || 'english',
+      },
       department: department || c.department,
       ministry: ministry || c.ministry,
       status: 'ACTION_RECOMMENDED',

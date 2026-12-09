@@ -77,6 +77,14 @@ const RTIForm = ({ setActiveTab, onOpenAuth, setSelectedCaseId }) => {
         language: selectedLanguage,
       });
       const caseId = caseData.id;
+      // Remember the language chosen in the modal so the "Prepare Document"
+      // step can generate the draft in that language.
+      try {
+        localStorage.setItem(`rtiDraftLang:${caseId}`, selectedLanguage);
+      } catch {
+        // localStorage can be unavailable in private mode; the picker on the
+        // case page still lets the citizen choose a language.
+      }
 
       // 2. Recommend the next action (understands the problem)
       await services.cases.recommendAction(caseId);

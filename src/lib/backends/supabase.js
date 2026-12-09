@@ -161,7 +161,7 @@ const auth = {
 
 // --------------------------------------------------------------------------
 const cases = {
-  async create({ problem_description = '', title, state } = {}) {
+  async create({ problem_description = '', title, state, language = 'english' } = {}) {
     const user = await requireUser();
     if (!problem_description.trim()) throw new Error('Problem description is required');
 
@@ -178,6 +178,7 @@ const cases = {
         status: 'UNDERSTANDING',
         department,
         ministry,
+        extracted_facts: { language: language || 'english' },
       })
       .select('*')
       .single();
@@ -232,12 +233,18 @@ const cases = {
     const rec = recommend(c.problem_description);
     const { department, ministry } = classifyDepartment(c.problem_description, c.state);
 
+    const existingFacts =
+      c.extracted_facts && typeof c.extracted_facts === 'object' ? c.extracted_facts : {};
+
     const { data, error } = await sb()
       .from('cases')
       .update({
         recommended_action: rec.recommended_action,
         case_objective: rec.objective,
-        extracted_facts: rec.extracted_facts,
+        extracted_facts: {
+          ...rec.extracted_facts,
+          language: existingFacts.language || 'english',
+        },
         department: department || c.department,
         ministry: ministry || c.ministry,
         status: 'ACTION_RECOMMENDED',
