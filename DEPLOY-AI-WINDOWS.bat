@@ -9,10 +9,9 @@ echo ============================================================
 echo.
 echo This script will:
 echo   1. log in to Supabase
-echo   2. link this folder to your project
-echo   3. store your Groq/Gemini keys as Supabase secrets
-echo   4. deploy the ai-rti function
-echo   5. turn on VITE_AI_ENABLED in .env
+echo   2. store your Groq/Gemini keys as Supabase secrets
+echo   3. deploy the ai-rti function
+echo   4. turn on VITE_AI_ENABLED in .env
 echo.
 echo BEFORE continuing, run supabase/ai_schema.sql in the Supabase
 echo SQL editor: Dashboard -^> SQL -^> New query.
@@ -36,8 +35,6 @@ if "%REF%"=="" (
 )
 
 call npx --yes supabase login
-if errorlevel 1 goto :fail
-call npx --yes supabase link --project-ref %REF%
 if errorlevel 1 goto :fail
 
 echo.

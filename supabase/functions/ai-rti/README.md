@@ -36,12 +36,15 @@ for the response-analysis / OCR phase.
 `VITE_SUPABASE_URL` looks like `https://abcdefghijklmnop.supabase.co`.
 The project ref is `abcdefghijklmnop`.
 
-### 2. Log in and link the CLI
+### 2. Log in to the CLI
 
 ```bash
 npx supabase login
-npx supabase link --project-ref YOUR_PROJECT_REF
 ```
+
+No `supabase link` is needed. Every command below passes
+`--project-ref YOUR_PROJECT_REF` directly, which avoids the database-password
+prompt that `link` can trigger.
 
 ### 3. Create the usage table
 

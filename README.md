@@ -175,12 +175,12 @@ template draft, so the citizen flow never breaks.
 Setup (5–10 minutes, free tiers available).
 
 **Windows shortcut:** double-click [`DEPLOY-AI-WINDOWS.bat`](DEPLOY-AI-WINDOWS.bat).
-It logs in, links the project, stores the keys, deploys the function, and flips
-`VITE_AI_ENABLED=true` in `.env`. Or run the steps manually:
+It logs in, stores the keys, deploys the function, and flips
+`VITE_AI_ENABLED=true` in `.env`. Or run the steps manually (no `supabase link`
+needed — every command takes `--project-ref` directly):
 
 ```bash
 npx supabase login
-npx supabase link --project-ref YOUR_PROJECT_REF
 # run supabase/ai_schema.sql in the SQL editor
 npx supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=... --project-ref YOUR_PROJECT_REF
 npx supabase functions deploy ai-rti --no-verify-jwt --project-ref YOUR_PROJECT_REF
