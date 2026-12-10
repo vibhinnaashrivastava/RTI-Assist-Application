@@ -67,7 +67,7 @@ if "%GROQ%%GEMINI%"=="" (
 call npx --yes supabase functions deploy ai-rti --no-verify-jwt --project-ref %REF%
 if errorlevel 1 goto :fail
 
-powershell -NoProfile -Command "$p='.env'; if (Test-Path $p) { $c=Get-Content $p; if ($c -match '^VITE_AI_ENABLED=') { $c = $c -replace '^VITE_AI_ENABLED=.*','VITE_AI_ENABLED=true' } else { $c += 'VITE_AI_ENABLED=true' }; Set-Content $p $c -Encoding ASCII }"
+powershell -NoProfile -Command "$p='.env'; if (-not (Test-Path $p)) { Copy-Item '.env.example' $p }; $c=Get-Content $p; if ($c -match '^VITE_AI_ENABLED=') { $c = $c -replace '^VITE_AI_ENABLED=.*','VITE_AI_ENABLED=true' } else { $c += 'VITE_AI_ENABLED=true' }; Set-Content $p $c -Encoding ASCII"
 
 echo.
 echo ============================================================
