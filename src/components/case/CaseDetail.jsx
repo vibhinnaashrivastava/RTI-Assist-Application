@@ -179,17 +179,53 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
               <div className="md:col-span-2 text-gray-800 font-medium">{caseData.case_objective}</div>
             </div>
             {facts &&
-              Object.entries(facts).map(([key, val]) => (
-                <div key={key} className="grid grid-cols-1 md:grid-cols-3 gap-2 py-2 border-b border-gray-100">
-                  <div className="text-gray-500 text-sm font-medium capitalize">
-                    {key.replace(/_/g, ' ')}
+              Object.entries(facts)
+                .filter(
+                  ([key]) =>
+                    !['language', 'keywords', 'has_dates', 'has_state', 'ai'].includes(key),
+                )
+                .map(([key, val]) => (
+                  <div
+                    key={key}
+                    className="grid grid-cols-1 md:grid-cols-3 gap-2 py-2 border-b border-gray-100"
+                  >
+                    <div className="text-gray-500 text-sm font-medium capitalize">
+                      {key.replace(/_/g, ' ')}
+                    </div>
+                    <div className="md:col-span-2 text-gray-800 font-medium">
+                      {Array.isArray(val) ? val.join(', ') : String(val)}
+                    </div>
                   </div>
-                  <div className="md:col-span-2 text-gray-800 font-medium">
-                    {Array.isArray(val) ? val.join(', ') : String(val)}
-                  </div>
-                </div>
-              ))}
+                ))}
           </div>
+
+          {facts?.ai && (
+            <div className="mb-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
+              <div className="text-xs font-black uppercase tracking-wide text-rti-blue mb-2">
+                ✨ AI assessment
+              </div>
+              {facts.ai.department && (
+                <p className="text-sm text-gray-800">
+                  Suggested department:{' '}
+                  <span className="font-bold">{facts.ai.department}</span>
+                </p>
+              )}
+              {typeof facts.ai.confidence === 'number' && (
+                <p className="text-sm text-gray-700 mt-1">
+                  Confidence: <span className="font-bold">{Math.round(facts.ai.confidence * 100)}%</span>
+                </p>
+              )}
+              {facts.ai.reasoning && (
+                <p className="text-sm text-gray-700 mt-2">{facts.ai.reasoning}</p>
+              )}
+              <p className="text-[11px] text-gray-500 mt-2">
+                {facts.ai.provider ? `Powered by ${facts.ai.provider}` : 'AI assisted'}
+                {facts.ai.model ? ` · ${facts.ai.model}` : ''}. AI output is guidance, not legal
+                advice.
+              </p>
+            </div>
+          )}
+
           {caseData.facts_confirmed !== 'true' ? (
             <button
               onClick={handleConfirmFacts}
@@ -546,6 +582,12 @@ const CaseDetail = ({ caseId, setActiveTab }) => {
       <DraftPreviewModal
         doc={previewDoc}
         caseId={caseId}
+        context={{
+          description: caseData.problem_description,
+          state: caseData.state,
+          department: caseData.department,
+          ministry: caseData.ministry,
+        }}
         onClose={() => setPreviewDoc(null)}
       />
     </div>

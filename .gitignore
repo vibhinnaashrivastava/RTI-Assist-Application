@@ -9,6 +9,8 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+supabase/.env
+supabase/.env.local
 
 # Logs
 npm-debug.log*

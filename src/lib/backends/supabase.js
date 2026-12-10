@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { getSupabase, SUPABASE_BUCKET } from '../supabaseClient.js';
+import ai from '../ai.js';
 import {
   uid,
   nowIso,
@@ -236,17 +237,58 @@ const cases = {
     const existingFacts =
       c.extracted_facts && typeof c.extracted_facts === 'object' ? c.extracted_facts : {};
 
+    // Optional AI enrichment. If the function is disabled, not deployed, or
+    // rate-limited, extractFacts() returns null and the rule-based output is
+    // saved exactly as before. This keeps the demo working offline.
+    const aiResult = ai.enabled
+      ? await ai.extractFacts({
+          description: c.problem_description,
+          state: c.state,
+          case_id: id,
+        })
+      : null;
+
+    const aiFacts =
+      aiResult?.facts && typeof aiResult.facts === 'object' ? aiResult.facts : {};
+    const aiConfidence =
+      typeof aiResult?.confidence === 'number' ? aiResult.confidence : null;
+
+    const aiDepartment =
+      aiResult && (aiConfidence === null || aiConfidence >= 0.5)
+        ? aiResult.department || aiFacts.department || ''
+        : '';
+
+    const mergedFacts = {
+      ...rec.extracted_facts,
+      ...Object.fromEntries(
+        Object.entries(aiFacts).filter(([, value]) => value !== '' && value != null),
+      ),
+      language: existingFacts.language || 'english',
+    };
+
+    if (aiResult) {
+      mergedFacts.ai = {
+        department: aiResult.department || aiFacts.department || '',
+        ministry: aiResult.ministry || '',
+        confidence: aiConfidence,
+        reasoning: aiResult.reasoning || '',
+        provider: aiResult.provider || '',
+        model: aiResult.model || '',
+      };
+    }
+
+    const finalDepartment = aiDepartment || department || c.department;
+    const finalMinistry = aiResult?.ministry || ministry || c.ministry;
+    const objective = aiResult?.objective || rec.objective;
+
     const { data, error } = await sb()
       .from('cases')
       .update({
         recommended_action: rec.recommended_action,
-        case_objective: rec.objective,
-        extracted_facts: {
-          ...rec.extracted_facts,
-          language: existingFacts.language || 'english',
-        },
-        department: department || c.department,
-        ministry: ministry || c.ministry,
+        case_objective: objective,
+        extracted_facts: mergedFacts,
+        department: finalDepartment,
+        ministry: finalMinistry,
         status: 'ACTION_RECOMMENDED',
         updated_at: nowIso(),
       })
@@ -255,8 +297,13 @@ const cases = {
       .single();
     if (error) throw new Error(error.message);
 
-    await addEvent(id, 'ACTION_RECOMMENDED', `Recommended action: ${rec.recommended_action}`);
-    return { ...rec, case: mapCase(data) };
+    const aiNote = aiDepartment
+      ? ` (AI suggested ${aiDepartment}${
+          aiConfidence != null ? `, ${Math.round(aiConfidence * 100)}% confidence` : ''
+        })`
+      : '';
+    await addEvent(id, 'ACTION_RECOMMENDED', `Recommended action: ${rec.recommended_action}${aiNote}`);
+    return { ...rec, ai: aiResult || null, case: mapCase(data) };
   },
 
   async confirmAction(id, action) {
@@ -273,29 +320,87 @@ const cases = {
 
   async resolveAuthority(id) {
     const c = await getCaseOrThrow(id);
-    const { department } = classifyDepartment(c.problem_description, c.state);
+    const { department: ruleDepartment } = classifyDepartment(c.problem_description, c.state);
+
+    const facts =
+      c.extracted_facts && typeof c.extracted_facts === 'object' ? c.extracted_facts : {};
+    const aiMeta = facts.ai && typeof facts.ai === 'object' ? facts.ai : null;
+    // Only prefer the AI department when it cleared the confidence threshold
+    // used during recommendAction(). Low-confidence guesses stay advisory and
+    // the rule-based department remains the matching input.
+    const aiDepartment =
+      aiMeta &&
+      (typeof aiMeta.confidence !== 'number' || aiMeta.confidence >= 0.5)
+        ? aiMeta.department || ''
+        : '';
 
     // authorities is a catalogue, not a required dependency: when a matching
     // row exists link it, otherwise leave authority_id null. (Writing a random
     // uuid here would violate the foreign key on cases.authority_id.)
+    //
+    // Prefer the AI suggestion, then the rule-based department, then whatever
+    // is already stored. Try an exact match first, then a partial match.
+    const candidates = [...new Set([aiDepartment, ruleDepartment, c.department].filter(Boolean))];
     let authorityId = null;
-    if (department) {
-      const { data: match } = await sb()
+    let matchedDepartment = '';
+    let matchedMinistry = '';
+
+    for (const name of candidates) {
+      const { data } = await sb()
         .from('authorities')
-        .select('id')
-        .eq('department', department)
+        .select('id, department, ministry')
+        .eq('department', name)
         .order('verified', { ascending: false })
         .limit(1);
-      authorityId = match?.[0]?.id || null;
+      if (data?.[0]) {
+        authorityId = data[0].id;
+        matchedDepartment = data[0].department || name;
+        matchedMinistry = data[0].ministry || '';
+        break;
+      }
     }
+
+    if (!authorityId) {
+      for (const name of candidates) {
+        const { data } = await sb()
+          .from('authorities')
+          .select('id, department, ministry')
+          .ilike('department', `%${name}%`)
+          .order('verified', { ascending: false })
+          .limit(1);
+        if (data?.[0]) {
+          authorityId = data[0].id;
+          matchedDepartment = data[0].department || name;
+          matchedMinistry = data[0].ministry || '';
+          break;
+        }
+      }
+    }
+
+    const finalDepartment =
+      matchedDepartment || aiDepartment || ruleDepartment || c.department || null;
+    const finalMinistry = matchedMinistry || aiMeta?.ministry || c.ministry || null;
+
+    const reason = aiDepartment
+      ? `AI suggested ${aiDepartment}${
+          typeof aiMeta?.confidence === 'number'
+            ? ` (${Math.round(aiMeta.confidence * 100)}% confidence)`
+            : ''
+        }${
+          matchedDepartment
+            ? `; matched catalogue entry: ${matchedDepartment}`
+            : '; no catalogue row matched'
+        }`
+      : 'Matched a public authority for this problem.';
 
     const { data, error } = await sb()
       .from('cases')
       .update({
         authority_id: authorityId,
         authority_resolution_status: 'MATCHED',
-        authority_resolution_reason: 'Matched a public authority for this problem.',
-        department,
+        authority_resolution_reason: reason,
+        department: finalDepartment,
+        ministry: finalMinistry,
         status: 'AUTHORITY_RESOLVED',
         updated_at: nowIso(),
       })
@@ -303,7 +408,11 @@ const cases = {
       .select('*')
       .single();
     if (error) throw new Error(error.message);
-    await addEvent(id, 'AUTHORITY_RESOLVED', `Authority identified: ${department}`);
+    await addEvent(
+      id,
+      'AUTHORITY_RESOLVED',
+      `Authority identified: ${finalDepartment || 'Concerned PIO'}`,
+    );
     return mapCase(data);
   },
 
