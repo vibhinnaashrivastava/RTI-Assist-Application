@@ -172,7 +172,11 @@ the frontend bundle. If AI is disabled, not deployed, rate-limited, or the
 provider fails, the app silently keeps the existing rule-based facts and
 template draft, so the citizen flow never breaks.
 
-Setup (5–10 minutes, free tiers available):
+Setup (5–10 minutes, free tiers available).
+
+**Windows shortcut:** double-click [`DEPLOY-AI-WINDOWS.bat`](DEPLOY-AI-WINDOWS.bat).
+It logs in, links the project, stores the keys, deploys the function, and flips
+`VITE_AI_ENABLED=true` in `.env`. Or run the steps manually:
 
 ```bash
 npx supabase login
