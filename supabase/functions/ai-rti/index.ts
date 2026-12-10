@@ -513,7 +513,7 @@ function sanitize(
   }
 
   if (feature === "draft") {
-    const draft = str(raw.draft ?? raw.text ?? raw.content, MAX_DRAFT_CHARS);
+    const draft = str(raw.draft || raw.text || raw.content, MAX_DRAFT_CHARS);
     if (draft.length < 80) {
       throw new Error("The AI draft was too short. Please try again.");
     }
@@ -539,7 +539,7 @@ function sanitize(
         urgency: /high/i.test(str(facts.urgency, 20)) ? "high" : "normal",
       },
       objective: str(raw.objective, 600),
-      department: str(raw.department ?? facts.department, 300),
+      department: str(raw.department || facts.department, 300),
       ministry: str(raw.ministry, 300),
       confidence: confidence(raw.confidence),
       reasoning: str(raw.reasoning, 1500),
@@ -632,7 +632,11 @@ Deno.serve(async (req: Request) => {
     const { system, user: userPrompt } = buildPrompt(feature, body);
     const output = await callModel(system, userPrompt);
     const parsed = parseJson(output.text);
-    const result = sanitize(feature, parsed);
+    // A draft in plain text is still useful even if the model skipped JSON.
+    const result = sanitize(
+      feature,
+      parsed ?? (feature === "draft" ? { draft: output.text } : null),
+    );
     const latency = Date.now() - started;
 
     await logRequest({
