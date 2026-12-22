@@ -1,6 +1,6 @@
 # RTIAssist — React Frontend
 
-A clean, standalone **React + Vite + JavaScript + Tailwind CSS** frontend for filing RTI (Right to Information) applications in India, generating legal drafts, and tracking responses — modelled on [`shlok926/rtiassist-api`](https://github.com/shlok926/rtiassist-api).
+A clean, standalone **React + Vite + JavaScript + Tailwind CSS** frontend for filing RTI (Right to Information) applications in India, generating legal drafts, and tracking responses.
 
 The original project was a Python **FastAPI** backend plus a React frontend. This repo keeps the UI and feature set, but makes the data layer **swappable** so you can run it with:
 
